@@ -24,11 +24,11 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/sensors_plus/ios"
 
 SPEC CHECKSUMS:
-  Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
-  flutter_local_notifications: 643a3eda1ce1c0599413ca31672536d423dee214
-  flutter_timezone: 7c838e17ffd4645d261e87037e5bebf6d38fe544
-  sensors_plus: b70a93b69dafdabd26ce4ac3f4d0529ab9acc4ca
+  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
+  flutter_local_notifications: eda81afddbf18f8589f6ec069ce593c4c6378769
+  flutter_timezone: ac3da59ac941ff1c98a2e1f0293420e020120282
+  sensors_plus: c218c5335a0c9169ad70dfcb51b96cc395b3406a
 
-PODFILE CHECKSUM: d36920cc96937030a9e19d872aeba9d664fb4201
+PODFILE CHECKSUM: c357cbdbe9080a4910a96c6c8c1a068e3cab260f
 
 COCOAPODS: 1.16.2
