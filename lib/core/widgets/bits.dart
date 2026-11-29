@@ -89,3 +89,109 @@ class LockBadgeState extends State<LockBadge>
     );
   }
 }
+
+/// A slow highlight band that sweeps across locked tiles.
+///
+/// This is a flat, hard-edged stripe rather than a gradient shimmer, to stay
+/// with the app's flat-colour look.
+class ShimmerSweep extends StatefulWidget {
+  const ShimmerSweep({
+    super.key,
+    required this.child,
+    this.enabled = true,
+    this.borderRadius = AppRadius.tile,
+  });
+
+  final Widget child;
+  final bool enabled;
+  final double borderRadius;
+
+  @override
+  State<ShimmerSweep> createState() => _ShimmerSweepState();
+}
+
+class _ShimmerSweepState extends State<ShimmerSweep>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sweep = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3600),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(ShimmerSweep oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    final run = widget.enabled && !context.reduceMotion;
+    if (run && !_sweep.isAnimating) {
+      _sweep.repeat();
+    } else if (!run && _sweep.isAnimating) {
+      _sweep.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    return Stack(
+      children: [
+        widget.child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+              child: RepaintBoundary(
+                child: CustomPaint(painter: _SweepPainter(_sweep)),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SweepPainter extends CustomPainter {
+  _SweepPainter(this.progress) : super(repaint: progress);
+
+  final Animation<double> progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // The band crosses during the first 45% of the loop and rests for the
+    // remainder, which is what makes the sweep feel slow and occasional.
+    final t = (progress.value / 0.45).clamp(0.0, 1.0);
+    if (t <= 0 || t >= 1) return;
+    final eased = Curves.easeInOut.transform(t);
+    final band = size.width * 0.34;
+    final lean = size.height * 0.5;
+    final x = -band - lean + (size.width + band + lean * 2) * eased;
+    final paint = Paint()..color = Colors.white.withValues(alpha: 0.26);
+    canvas.drawPath(
+      Path()
+        ..moveTo(x + lean, 0)
+        ..lineTo(x + lean + band, 0)
+        ..lineTo(x + band, size.height)
+        ..lineTo(x, size.height)
+        ..close(),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SweepPainter oldDelegate) => false;
+}
