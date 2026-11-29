@@ -11,6 +11,7 @@ import 'package:moodflow/data/entry_repository.dart';
 import 'package:moodflow/data/models/mood_type.dart';
 import 'package:moodflow/data/notification_service.dart';
 import 'package:moodflow/data/providers.dart';
+import 'package:moodflow/data/seed_data.dart';
 import 'package:moodflow/data/settings_repository.dart';
 import 'package:moodflow/features/home/hero_card.dart';
 
@@ -163,4 +164,45 @@ void main() {
     // Back on Home, which now knows about today's check-in.
     expect(find.text('Today: great'), findsOneWidget);
   });
+
+  for (final size in const [Size(360, 640), Size(430, 932), Size(820, 1180)]) {
+    testWidgets('every tab lays out without overflow at $size', (tester) async {
+      useScreen(tester, size);
+      final entries = MemoryEntryRepository(SeedData.generate(now: now));
+      await tester.pumpWidget(
+        app(
+          entries: entries,
+          settings: const AppSettings(
+            name: 'A rather long first name',
+            seedData: true,
+          ),
+        ),
+      );
+      await run(tester, 1500);
+
+      // Home, top to bottom.
+      expect(find.text('FOR YOU'), findsOneWidget);
+      await reveal(tester, find.text('POPULAR NOW'));
+      await reveal(tester, find.text('Bright side'));
+
+      await tester.tap(find.bySemanticsLabel('History'));
+      await run(tester, 1500);
+      expect(find.text('November 2026'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Previous month'));
+      await run(tester, 1200);
+      expect(find.text('October 2026'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Insights'));
+      await run(tester, 2000);
+      expect(find.text('Mood trend'), findsOneWidget);
+      await reveal(tester, find.text('PATTERNS'));
+      await reveal(tester, find.text('YEAR IN PIXELS'));
+      await reveal(tester, find.text('Unlock your year'));
+
+      await tester.tap(find.bySemanticsLabel('Profile'));
+      await run(tester, 1500);
+      expect(find.text('A rather long first name'), findsOneWidget);
+      await reveal(tester, find.text('Erase all data'));
+    });
+  }
 }
