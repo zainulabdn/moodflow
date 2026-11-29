@@ -26,3 +26,61 @@ DateTime? parseDayKey(String key) {
   if (y == null || m == null || d == null) return null;
   return DateTime(y, m, d);
 }
+
+const weekdayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const weekdayLong = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+const monthShort = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+const monthLong = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// `Sat, 28 Nov`
+String formatDayShort(DateTime d) =>
+    '${weekdayShort[d.weekday - 1]}, ${d.day} ${monthShort[d.month - 1]}';
+
+/// `Saturday, 28 November`
+String formatDayLong(DateTime d) =>
+    '${weekdayLong[d.weekday - 1]}, ${d.day} ${monthLong[d.month - 1]}';
+
+/// `8:05 PM`
+String formatTime(DateTime d) => formatMinutes(d.hour * 60 + d.minute);
+
+/// Minutes since midnight as `8:05 PM`.
+String formatMinutes(int minutes) {
+  final h24 = (minutes ~/ 60) % 24;
+  final m = minutes % 60;
+  final h12 = h24 % 12 == 0 ? 12 : h24 % 12;
+  return '$h12:${_two(m)} ${h24 < 12 ? 'AM' : 'PM'}';
+}
