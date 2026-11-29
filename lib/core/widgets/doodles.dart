@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -568,4 +569,65 @@ class _DoodlePainter extends CustomPainter {
       oldDelegate.count != count ||
       oldDelegate.sizeScale != sizeScale ||
       !listEquals(oldDelegate.colors, colors);
+}
+
+/// A ring that grows out from the centre and thins away, once, as
+/// [animation] runs from 0 to 1. Marks a change, e.g. a new mood.
+class PulseRing extends StatelessWidget {
+  const PulseRing({
+    super.key,
+    required this.animation,
+    required this.color,
+    this.from = 0.5,
+    this.to = 1,
+  });
+
+  final Animation<double> animation;
+  final Color color;
+
+  /// Start and end radius, as fractions of half the box's shorter side.
+  final double from;
+  final double to;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: CustomPaint(
+        size: Size.infinite,
+        painter: _RingPainter(animation, color, from, to),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.animation, this.color, this.from, this.to)
+    : super(repaint: animation);
+
+  final Animation<double> animation;
+  final Color color;
+  final double from;
+  final double to;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = animation.value;
+    if (t <= 0 || t >= 1) return;
+    final eased = Curves.easeOutCubic.transform(t);
+    final half = size.shortestSide / 2;
+    canvas.drawCircle(
+      size.center(Offset.zero),
+      half * lerpDouble(from, to, eased)!,
+      Paint()
+        ..color = color.withValues(alpha: color.a * (1 - t))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = lerpDouble(half * 0.09, 1, eased)!,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.from != from ||
+      oldDelegate.to != to;
 }
