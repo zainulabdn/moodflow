@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hive/hive.dart';
 
 /// Everything the user can set, plus a few flags the app keeps for itself.
 @immutable
@@ -113,4 +114,31 @@ class AppSettings {
     insightsSeen,
     haptics,
   );
+}
+
+abstract interface class SettingsRepository {
+  AppSettings load();
+  Future<void> save(AppSettings settings);
+}
+
+class HiveSettingsRepository implements SettingsRepository {
+  HiveSettingsRepository(this._box);
+
+  static const boxName = 'settings';
+  static const _key = 'app';
+
+  final Box<dynamic> _box;
+
+  static Future<HiveSettingsRepository> open() async {
+    return HiveSettingsRepository(await Hive.openBox<dynamic>(boxName));
+  }
+
+  @override
+  AppSettings load() {
+    final raw = _box.get(_key);
+    return raw is Map ? AppSettings.fromMap(raw) : const AppSettings();
+  }
+
+  @override
+  Future<void> save(AppSettings settings) => _box.put(_key, settings.toMap());
 }
