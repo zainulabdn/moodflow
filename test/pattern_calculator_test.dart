@@ -129,4 +129,41 @@ void main() {
       expect(today.count, 2);
     });
   });
+
+  group('dominantMood', () {
+    test('is the most frequent mood', () {
+      final entries = [
+        entry(MoodType.calm),
+        entry(MoodType.sad),
+        entry(MoodType.calm),
+      ];
+      expect(PatternCalculator.dominantMood(entries), MoodType.calm);
+    });
+
+    test('breaks a tie with the most recent mood', () {
+      final entries = [
+        entry(MoodType.sad, hour: 9),
+        entry(MoodType.good, hour: 21),
+      ];
+      expect(PatternCalculator.dominantMood(entries), MoodType.good);
+    });
+
+    test('is null without entries', () {
+      expect(PatternCalculator.dominantMood(const []), isNull);
+    });
+  });
+
+  group('distribution', () {
+    test('counts each mood and leaves out moods never logged', () {
+      final entries = [
+        entry(MoodType.sad),
+        entry(MoodType.great),
+        entry(MoodType.sad),
+      ];
+      final distribution = PatternCalculator.distribution(entries);
+      expect(distribution, {MoodType.great: 1, MoodType.sad: 2});
+      // In the app's fixed mood order, not in order of appearance.
+      expect(distribution.keys, [MoodType.great, MoodType.sad]);
+    });
+  });
 }
