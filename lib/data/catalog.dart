@@ -212,3 +212,34 @@ const popularPrompts = [
     tags: ['people', 'weather', 'food', 'progress', 'rest'],
   ),
 ];
+
+/// The follow-up shown right after a check-in. Questions depend on the mood.
+ReflectionPrompt checkinPrompt(MoodType mood) {
+  final second = switch (mood) {
+    MoodType.great ||
+    MoodType.good => 'How can you get more of this into your week?',
+    MoodType.calm => 'What helped you feel settled today?',
+    MoodType.okay => 'What would make tomorrow a little better?',
+    MoodType.sad => 'What is one kind thing you can do for yourself today?',
+    MoodType.anxious => 'What would help you feel a bit safer right now?',
+    MoodType.angry => 'What do you need that you are not getting?',
+  };
+  return ReflectionPrompt(
+    id: checkinPromptId,
+    title: 'Daily check-in',
+    subtitle: 'A moment to reflect',
+    tag: 'TODAY',
+    mood: mood,
+    questions: ['What made you feel this way?', second],
+    tags: _commonTags,
+  );
+}
+
+const checkinPromptId = 'checkin';
+
+ReflectionPrompt? promptById(String id) {
+  for (final prompt in [...guidedPrompts, ...popularPrompts]) {
+    if (prompt.id == id) return prompt;
+  }
+  return null;
+}
