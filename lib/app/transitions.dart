@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/motion.dart';
+import 'tokens.dart';
 
 /// Default page transition: fade in while sliding up a little.
 CustomTransitionPage<T> fadeUpPage<T>({
@@ -113,4 +114,83 @@ class _CircleClipper extends CustomClipper<Path> {
   @override
   bool shouldReclip(_CircleClipper oldClipper) =>
       oldClipper.progress != progress || oldClipper.center != center;
+}
+
+/// Container transform: the page grows out of [origin] (a card on the
+/// previous screen) until it fills the screen, while its colour morphs from
+/// [fromColor] to [toColor] and its content fades in.
+CustomTransitionPage<T> containerTransformPage<T>({
+  required LocalKey key,
+  required Widget child,
+  required Rect origin,
+  required Color fromColor,
+  required Color toColor,
+}) {
+  return CustomTransitionPage<T>(
+    key: key,
+    child: child,
+    transitionDuration: Motion.page,
+    reverseTransitionDuration: Motion.page,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (context.reduceMotion) {
+        return FadeTransition(opacity: animation, child: child);
+      }
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final full = Offset.zero & constraints.biggest;
+          return AnimatedBuilder(
+            animation: animation,
+            builder: (context, child) {
+              final t = Curves.easeInOutCubic.transform(animation.value);
+              final rect = Rect.lerp(origin, full, t)!;
+              final radius = lerpDouble(AppRadius.card, 0, t)!;
+              // The colour wash covers the card first, then clears to show
+              // the page.
+              final content = const Interval(
+                0.25,
+                0.85,
+                curve: Curves.easeOut,
+              ).transform(animation.value);
+              return Stack(
+                children: [
+                  Positioned.fromRect(
+                    rect: rect,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(radius),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          // Lay the page out at full size and scale it to
+                          // the growing rectangle, so it never reflows.
+                          FittedBox(
+                            fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
+                            clipBehavior: Clip.hardEdge,
+                            child: SizedBox.fromSize(
+                              size: full.size,
+                              child: child,
+                            ),
+                          ),
+                          IgnorePointer(
+                            child: ColoredBox(
+                              color: Color.lerp(
+                                fromColor,
+                                toColor,
+                                t,
+                              )!.withValues(alpha: 1 - content),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+            child: child,
+          );
+        },
+      );
+    },
+  );
 }
