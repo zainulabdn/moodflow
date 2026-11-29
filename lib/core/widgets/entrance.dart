@@ -49,3 +49,63 @@ extension Entrance on Widget {
         );
   }
 }
+
+/// How far [value] is through the stretch [from]..[to], as 0..1. Lets one
+/// animation drive several things that start and stop at different times.
+double progressBetween(double value, double from, double to) =>
+    ((value - from) / (to - from)).clamp(0.0, 1.0);
+
+/// Fades and slides its child in over the [from]..[to] stretch of
+/// [animation]. Unlike [Entrance.entrance] it follows a controller, so the
+/// entrance can wait for a cue and be played again.
+class EnterOn extends StatelessWidget {
+  const EnterOn({
+    super.key,
+    required this.animation,
+    required this.child,
+    this.from = 0,
+    this.to = 1,
+    this.offset = const Offset(0, 18),
+    this.scale = 1,
+    this.spring = false,
+  });
+
+  final Animation<double> animation;
+  final Widget child;
+  final double from;
+  final double to;
+
+  /// Where the child starts, relative to where it ends up.
+  final Offset offset;
+
+  /// The size the child starts at. 1 means it does not grow.
+  final double scale;
+
+  /// Whether to overshoot and settle like the default spring.
+  final bool spring;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) {
+        final t = progressBetween(animation.value, from, to);
+        if (t >= 1) return child!;
+        final moved = (spring ? Motion.springCurve : Motion.curve).transform(t);
+        return Opacity(
+          opacity: progressBetween(t, 0, 0.45),
+          child: Transform.translate(
+            offset: offset * (1 - moved),
+            child: scale == 1
+                ? child
+                : Transform.scale(
+                    scale: scale + (1 - scale) * moved,
+                    child: child,
+                  ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
