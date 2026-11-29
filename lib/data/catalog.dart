@@ -132,3 +132,83 @@ const guidedPrompts = [
     tags: ['deadline', 'phone', 'meetings', 'energy', 'clarity'],
   ),
 ];
+
+/// "POPULAR NOW" grid on Home.
+const popularPrompts = [
+  ReflectionPrompt(
+    id: 'small-win',
+    title: 'A small win',
+    subtitle: 'Celebrate something tiny',
+    tag: 'QUICK',
+    mood: MoodType.good,
+    questions: [
+      'What is one small thing you did well today?',
+      'How did it feel when you finished it?',
+    ],
+    tags: _commonTags,
+  ),
+  ReflectionPrompt(
+    id: 'letting-go',
+    title: 'Letting go',
+    subtitle: 'Put one worry down',
+    tag: 'CALM',
+    mood: MoodType.calm,
+    questions: [
+      'What are you holding on to that you could put down?',
+      'What would change if you let it go?',
+    ],
+    tags: _commonTags,
+  ),
+  ReflectionPrompt(
+    id: 'future-me',
+    title: 'Dear future me',
+    subtitle: 'A note for next month',
+    tag: 'DEEP',
+    mood: MoodType.sad,
+    premium: true,
+    questions: [
+      'What do you hope is different a month from now?',
+      'What would you like your future self to remember about today?',
+      'What promise can you make to yourself?',
+    ],
+    tags: ['goals', 'habits', 'health', 'love', 'career'],
+  ),
+  ReflectionPrompt(
+    id: 'body-check',
+    title: 'Body check',
+    subtitle: 'Listen to how you feel',
+    tag: 'QUICK',
+    mood: MoodType.okay,
+    questions: [
+      'Where in your body do you feel today the most?',
+      'What does that part of you need?',
+    ],
+    tags: ['tired', 'tense', 'rested', 'hungry', 'restless'],
+  ),
+  ReflectionPrompt(
+    id: 'boundaries',
+    title: 'Saying no',
+    subtitle: 'Protect your energy',
+    tag: 'DEEP',
+    mood: MoodType.angry,
+    premium: true,
+    questions: [
+      'What did you say yes to that you wanted to refuse?',
+      'What stopped you from saying no?',
+      'How could you say it kindly next time?',
+    ],
+    tags: _commonTags,
+  ),
+  ReflectionPrompt(
+    id: 'bright-side',
+    title: 'Bright side',
+    subtitle: 'Find the good in today',
+    tag: 'UPLIFT',
+    mood: MoodType.great,
+    questions: [
+      'What was the best part of your day?',
+      'What are you looking forward to tomorrow?',
+    ],
+    tags: ['people', 'weather', 'food', 'progress', 'rest'],
+  ),
+];
