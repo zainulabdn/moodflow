@@ -261,5 +261,40 @@ class _MoodFaceState extends State<MoodFace> with TickerProviderStateMixin {
   }
 }
 
+/// The character without any animation. Cheap enough to use by the dozen,
+/// e.g. one per calendar day.
+class StaticMoodFace extends StatelessWidget {
+  const StaticMoodFace({
+    super.key,
+    required this.mood,
+    required this.size,
+    this.tone = FaceTone.solid,
+    this.simple = false,
+    this.onDark,
+  });
+
+  final MoodType mood;
+  final double size;
+  final FaceTone tone;
+
+  /// See [MoodFace.onDark].
+  final bool? onDark;
+
+  /// Bolder, simpler features for faces under about 48px.
+  final bool simple;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: MoodFacePainter.fixed(
+        FaceFrame(params: FaceParams.of(mood), bodyColor: tone.colorFor(mood)),
+        simple: simple,
+        onDark: onDark ?? isDarkTheme(context),
+      ),
+    );
+  }
+}
+
 bool isDarkTheme(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
