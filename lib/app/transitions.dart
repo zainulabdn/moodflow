@@ -39,6 +39,26 @@ CustomTransitionPage<T> fadeUpPage<T>({
   );
 }
 
+/// A short plain fade, for arriving on a page whose content animates in by
+/// itself.
+CustomTransitionPage<T> fadePage<T>({
+  required LocalKey key,
+  required Widget child,
+}) {
+  return CustomTransitionPage<T>(
+    key: key,
+    child: child,
+    transitionDuration: Motion.standard,
+    reverseTransitionDuration: Motion.standard,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      return FadeTransition(
+        opacity: animation.drive(CurveTween(curve: Motion.curve)),
+        child: child,
+      );
+    },
+  );
+}
+
 /// A plain fade lasting [Motion.hero], for pages whose real transition is a
 /// Hero flight. The Hero takes its duration from the page.
 CustomTransitionPage<T> heroPage<T>({
