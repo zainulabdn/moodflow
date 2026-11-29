@@ -142,3 +142,15 @@ class HiveSettingsRepository implements SettingsRepository {
   @override
   Future<void> save(AppSettings settings) => _box.put(_key, settings.toMap());
 }
+
+class MemorySettingsRepository implements SettingsRepository {
+  MemorySettingsRepository([this._settings = const AppSettings()]);
+
+  AppSettings _settings;
+
+  @override
+  AppSettings load() => _settings;
+
+  @override
+  Future<void> save(AppSettings settings) async => _settings = settings;
+}
