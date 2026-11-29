@@ -314,3 +314,71 @@ class RoundIconButton extends StatelessWidget {
     );
   }
 }
+
+/// The main call-to-action: a full-width pill.
+class PillButton extends StatelessWidget {
+  const PillButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.background,
+    this.foreground,
+    this.icon,
+    this.busy = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final Color? background;
+  final Color? foreground;
+  final IconData? icon;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final fg = foreground ?? AppColors.sun;
+    return PressableScale(
+      onTap: busy ? null : onTap,
+      semanticLabel: label,
+      child: AnimatedOpacity(
+        duration: Motion.micro,
+        opacity: onTap == null && !busy ? 0.5 : 1,
+        child: Container(
+          height: 56,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: background ?? palette.card,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+          child: busy
+              ? SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.6, color: fg),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: jakarta(
+                          size: 16,
+                          weight: FontWeight.w700,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                    if (icon != null) ...[
+                      const SizedBox(width: 8),
+                      Icon(icon, size: 20, color: fg),
+                    ],
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
