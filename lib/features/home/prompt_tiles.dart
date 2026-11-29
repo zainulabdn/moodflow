@@ -113,3 +113,81 @@ class _GuidedTileState extends ConsumerState<GuidedTile> {
     );
   }
 }
+
+/// Compact tile for the "POPULAR NOW" grid.
+class PopularTile extends ConsumerStatefulWidget {
+  const PopularTile({super.key, required this.prompt});
+
+  final ReflectionPrompt prompt;
+
+  static const height = 132.0;
+
+  @override
+  ConsumerState<PopularTile> createState() => _PopularTileState();
+}
+
+class _PopularTileState extends ConsumerState<PopularTile> {
+  final _lock = GlobalKey<LockBadgeState>();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final prompt = widget.prompt;
+    final locked =
+        prompt.premium && !ref.watch(settingsProvider.select((s) => s.premium));
+    return PressableScale(
+      onTap: () => openPrompt(context, ref, prompt, lock: _lock),
+      semanticLabel: locked ? '${prompt.title}, premium' : prompt.title,
+      child: ShimmerSweep(
+        enabled: locked,
+        child: Container(
+          height: PopularTile.height,
+          decoration: BoxDecoration(
+            color: palette.surface,
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+          ),
+          child: Stack(
+            children: [
+              Positioned(top: 12, left: 12, child: TagPill(prompt.tag)),
+              if (locked)
+                Positioned(top: 10, right: 10, child: LockBadge(key: _lock)),
+              Positioned(
+                right: 10,
+                bottom: 10,
+                child: StaticMoodFace(mood: prompt.mood, size: 46),
+              ),
+              Positioned(
+                left: 14,
+                right: 60,
+                bottom: 14,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      prompt.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: jakarta(
+                        size: 15,
+                        weight: FontWeight.w800,
+                        color: palette.text,
+                        height: 1.15,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      prompt.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.muted(context, size: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
