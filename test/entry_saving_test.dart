@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:moodflow/data/entry_repository.dart';
 import 'package:moodflow/data/models/mood_entry.dart';
 import 'package:moodflow/data/models/mood_type.dart';
+import 'package:moodflow/data/providers.dart';
 import 'package:moodflow/data/settings_repository.dart';
 
 final now = DateTime(2026, 11, 28, 15);
@@ -112,6 +114,69 @@ void main() {
 
       Hive.init(dir.path);
       expect((await HiveSettingsRepository.open()).load(), settings);
+    });
+  });
+
+  group('entriesProvider', () {
+    late MemoryEntryRepository repo;
+    late ProviderContainer container;
+
+    setUp(() {
+      repo = MemoryEntryRepository();
+      container = ProviderContainer(
+        overrides: [
+          entryRepositoryProvider.overrideWithValue(repo),
+          settingsRepositoryProvider.overrideWithValue(
+            MemorySettingsRepository(),
+          ),
+          clockProvider.overrideWithValue(() => now),
+        ],
+      );
+      addTearDown(container.dispose);
+    });
+
+    test('saving updates both the store and what the app sees', () async {
+      expect(container.read(entriesProvider), isEmpty);
+      expect(container.read(todayEntryProvider), isNull);
+      expect(container.read(streakProvider), 0);
+
+      final entry = sample();
+      await container.read(entriesProvider.notifier).save(entry);
+
+      expect(repo.all(), [entry]);
+      expect(container.read(entriesProvider), [entry]);
+      expect(container.read(todayEntryProvider), entry);
+      expect(container.read(streakProvider), 1);
+    });
+
+    test('removing an entry takes it out of the store', () async {
+      final notifier = container.read(entriesProvider.notifier);
+      await notifier.save(sample(id: 'a'));
+      await notifier.save(sample(id: 'b'));
+
+      await notifier.remove('a');
+
+      expect(repo.all().map((e) => e.id), ['b']);
+      expect(container.read(entriesProvider).map((e) => e.id), ['b']);
+    });
+
+    test('demo data can be switched on and off without touching real '
+        'entries', () async {
+      final notifier = container.read(entriesProvider.notifier);
+      final mine = sample(id: 'mine');
+      await notifier.save(mine);
+
+      await notifier.setSeedData(true);
+      final withDemo = container.read(entriesProvider);
+      expect(withDemo.length, greaterThan(20));
+      expect(withDemo.where((e) => !e.isSeed), [mine]);
+
+      // Switching it on twice must not double the demo entries.
+      await notifier.setSeedData(true);
+      expect(container.read(entriesProvider).length, withDemo.length);
+
+      await notifier.setSeedData(false);
+      expect(container.read(entriesProvider), [mine]);
     });
   });
 }
