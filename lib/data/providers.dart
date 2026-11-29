@@ -1,13 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/haptics.dart';
 import 'entry_repository.dart';
 import 'models/mood_entry.dart';
+import 'notification_service.dart';
 import 'seed_data.dart';
+import 'settings_repository.dart';
 
 /// Overridden in `main()` with the Hive-backed stores, and in tests with the
 /// in-memory ones.
 final entryRepositoryProvider = Provider<EntryRepository>(
   (ref) => throw UnimplementedError('entryRepositoryProvider not overridden'),
+);
+
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) =>
+      throw UnimplementedError('settingsRepositoryProvider not overridden'),
+);
+
+final notificationServiceProvider = Provider<NotificationService>(
+  (ref) => LocalNotificationService(),
 );
 
 /// The clock. Tests override it to pin "today".
@@ -48,4 +60,50 @@ class EntriesNotifier extends Notifier<List<MoodEntry>> {
 
 final entriesProvider = NotifierProvider<EntriesNotifier, List<MoodEntry>>(
   EntriesNotifier.new,
+);
+
+class SettingsNotifier extends Notifier<AppSettings> {
+  @override
+  AppSettings build() {
+    final settings = ref.watch(settingsRepositoryProvider).load();
+    Haptics.enabled = settings.haptics;
+    return settings;
+  }
+
+  /// Applies [change] to the current settings and saves the result.
+  Future<void> change(AppSettings Function(AppSettings current) change) async {
+    final next = change(state);
+    Haptics.enabled = next.haptics;
+    state = next;
+    await ref.read(settingsRepositoryProvider).save(next);
+  }
+
+  /// Asks the system for notification permission and, if it says yes,
+  /// schedules the daily reminder and switches it on. Returns the answer.
+  ///
+  /// The system prompt can take as long as the user likes, and on some
+  /// simulators it never answers at all. Screens must therefore not hold up
+  /// their own flow on this future: call it without awaiting, or await it
+  /// only where waiting is harmless. The result lands in the settings
+  /// whenever it arrives.
+  Future<bool> enableReminder() async {
+    final notifications = ref.read(notificationServiceProvider);
+    final granted = await notifications.requestPermission();
+    if (granted) {
+      // Uses the time stored right now, which may be newer than the one on
+      // screen when the prompt was shown.
+      await notifications.scheduleDaily(state.reminderMinutes);
+    }
+    await change((s) => s.copyWith(reminderEnabled: granted));
+    return granted;
+  }
+
+  Future<void> disableReminder() async {
+    await change((s) => s.copyWith(reminderEnabled: false));
+    await ref.read(notificationServiceProvider).cancel();
+  }
+}
+
+final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
+  SettingsNotifier.new,
 );
