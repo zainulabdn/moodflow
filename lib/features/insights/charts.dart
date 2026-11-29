@@ -9,6 +9,7 @@ import '../../core/dates.dart';
 import '../../core/face/mood_face.dart';
 import '../../core/motion.dart';
 import '../../core/widgets/bits.dart';
+import '../../data/models/mood_entry.dart';
 import '../../data/models/mood_type.dart';
 import '../../data/pattern_calculator.dart';
 
@@ -518,4 +519,128 @@ class _Bar extends StatelessWidget {
       child: bar,
     );
   }
+}
+
+/// The whole year, one small square per day, coloured by that day's mood.
+/// Months run left to right, days top to bottom.
+class YearPixels extends StatefulWidget {
+  const YearPixels({
+    super.key,
+    required this.year,
+    required this.byDay,
+    this.dimmed = false,
+  });
+
+  final int year;
+  final Map<String, List<MoodEntry>> byDay;
+
+  /// Draws the grid faintly, as a teaser behind the premium lock.
+  final bool dimmed;
+
+  @override
+  State<YearPixels> createState() => _YearPixelsState();
+}
+
+class _YearPixelsState extends State<YearPixels>
+    with SingleTickerProviderStateMixin, _PlayOnce {
+  @override
+  Duration get playDuration => const Duration(milliseconds: 1100);
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    // Resolve each day's colour once per build, not on every painted frame.
+    final colors = <int, Color>{};
+    for (var month = 1; month <= 12; month++) {
+      final days = DateTime(widget.year, month + 1, 0).day;
+      for (var day = 1; day <= days; day++) {
+        final entries =
+            widget.byDay[dayKeyOf(DateTime(widget.year, month, day))];
+        final mood = entries == null
+            ? null
+            : PatternCalculator.dominantMood(entries);
+        colors[month * 100 + day] =
+            mood?.color ?? palette.muted.withValues(alpha: 0.16);
+      }
+    }
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            for (final name in monthShort)
+              Expanded(
+                child: Text(
+                  name.substring(0, 1),
+                  textAlign: TextAlign.center,
+                  style: AppText.label(context),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        RepaintBoundary(
+          child: AspectRatio(
+            // 12 columns by 31 rows of slightly wide cells.
+            aspectRatio: 12 / (31 * 0.56),
+            child: CustomPaint(
+              painter: _PixelsPainter(
+                colors: colors,
+                opacity: widget.dimmed ? 0.35 : 1,
+                progress: play,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PixelsPainter extends CustomPainter {
+  _PixelsPainter({
+    required this.colors,
+    required this.opacity,
+    required this.progress,
+  }) : super(repaint: progress);
+
+  /// Keyed by `month * 100 + day`.
+  final Map<int, Color> colors;
+  final double opacity;
+  final Animation<double> progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cellW = size.width / 12;
+    final cellH = size.height / 31;
+    const gap = 2.0;
+    final paint = Paint();
+    final t = progress.value;
+
+    for (final MapEntry(key: id, value: color) in colors.entries) {
+      final month = id ~/ 100;
+      final day = id % 100;
+      // The grid fills in as a diagonal wave from the top-left corner.
+      final order = ((month - 1) / 11 + (day - 1) / 30) / 2;
+      final appear = ((t * 1.6 - order) / 0.6).clamp(0.0, 1.0);
+      if (appear <= 0) continue;
+      paint.color = color.withValues(alpha: color.a * opacity * appear);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            (month - 1) * cellW + gap / 2,
+            (day - 1) * cellH + gap / 2,
+            cellW - gap,
+            cellH - gap,
+          ),
+          const Radius.circular(3),
+        ),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PixelsPainter oldDelegate) =>
+      oldDelegate.colors != colors || oldDelegate.opacity != opacity;
 }
