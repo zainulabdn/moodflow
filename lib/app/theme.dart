@@ -78,3 +78,48 @@ abstract final class AppText {
     height: 1.4,
   );
 }
+
+ThemeData buildTheme(Brightness brightness) {
+  final palette = brightness == Brightness.dark
+      ? AppPalette.dark
+      : AppPalette.light;
+
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: AppColors.primary,
+        brightness: brightness,
+      ).copyWith(
+        primary: AppColors.primary,
+        onPrimary: Colors.white,
+        surface: palette.bg,
+        onSurface: palette.text,
+        surfaceContainerHigh: palette.surface,
+        surfaceContainerHighest: palette.surface,
+      );
+
+  final base = ThemeData(
+    brightness: brightness,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: palette.bg,
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
+    extensions: [palette],
+  );
+
+  return base.copyWith(
+    textTheme: GoogleFonts.plusJakartaSansTextTheme(
+      base.textTheme,
+    ).apply(bodyColor: palette.text, displayColor: palette.text),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: AppColors.primary,
+      selectionColor: AppColors.primary.withValues(alpha: 0.25),
+      selectionHandleColor: AppColors.primary,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: palette.sheet,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+    ),
+  );
+}
