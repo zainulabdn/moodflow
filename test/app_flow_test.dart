@@ -205,4 +205,32 @@ void main() {
       await reveal(tester, find.text('Erase all data'));
     });
   }
+
+  testWidgets('locked reflection opens the paywall; buying unlocks it', (
+    tester,
+  ) async {
+    useScreen(tester, const Size(360, 640));
+    await tester.pumpWidget(app(entries: MemoryEntryRepository()));
+    await run(tester, 1500);
+
+    // Sleep is a premium reflection.
+    await tester.dragUntilVisible(
+      find.text('Sleep'),
+      find.byType(ListView),
+      const Offset(-120, 0),
+    );
+    await run(tester, 600);
+    await tester.tap(find.text('Sleep'));
+    // The lock shakes first, then the sheet comes up.
+    await run(tester, 1500);
+    expect(find.text('MoodFlow Premium'), findsOneWidget);
+
+    await tester.tap(find.text('Start free trial'));
+    await run(tester, 1200);
+    expect(find.text('Welcome to Premium'), findsOneWidget);
+
+    // The sheet closes by itself and the reflection opens.
+    await run(tester, 2500);
+    expect(find.text('What is still on your mind from today?'), findsOneWidget);
+  });
 }
