@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../app/tokens.dart';
 import '../motion.dart';
+import 'pressable_scale.dart';
 
 /// Small black pill with white uppercase text, for the top-left of a tile.
 class TagPill extends StatelessWidget {
@@ -271,6 +272,45 @@ class FlipNumber extends StatelessWidget {
         );
       },
       child: text,
+    );
+  }
+}
+
+/// Round icon button on a soft surface.
+class RoundIconButton extends StatelessWidget {
+  const RoundIconButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    required this.label,
+    this.background,
+    this.foreground,
+    this.size = 44,
+  });
+
+  final IconData icon;
+  final VoidCallback? onTap;
+  final String label;
+  final Color? background;
+  final Color? foreground;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return PressableScale(
+      semanticLabel: label,
+      pressedScale: 0.9,
+      onTap: onTap,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: background ?? palette.surface,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, size: size * 0.5, color: foreground ?? palette.text),
+      ),
     );
   }
 }
