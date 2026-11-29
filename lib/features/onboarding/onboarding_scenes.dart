@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -223,6 +224,390 @@ class _MoodDial extends StatelessWidget {
               size: 12,
               weight: FontWeight.w700,
               color: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Prompt {
+  const _Prompt(this.minutes, this.question, this.tags, this.color);
+
+  final String minutes;
+  final String question;
+  final List<String> tags;
+  final Color color;
+}
+
+/// Page two: a stack of reflection cards. The front card has its question
+/// typed out and its tags pop in, then it is dealt to the back and the
+/// next one comes forward. A character peeks over the top.
+class ReflectScene extends StatefulWidget {
+  const ReflectScene({
+    super.key,
+    required this.appear,
+    required this.active,
+    required this.faceSize,
+  });
+
+  final Animation<double> appear;
+  final bool active;
+  final double faceSize;
+
+  @override
+  State<ReflectScene> createState() => _ReflectSceneState();
+}
+
+class _ReflectSceneState extends State<ReflectScene>
+    with SingleTickerProviderStateMixin {
+  static final _prompts = [
+    const _Prompt('2 MIN', 'What went well today?', [
+      '#work',
+      '#friends',
+    ], Colors.white),
+    _Prompt('4 MIN', 'What is still on your mind?', const [
+      '#sleep',
+      '#health',
+    ], MoodType.great.wash),
+    _Prompt('3 MIN', 'What are you grateful for?', const [
+      '#family',
+      '#small wins',
+    ], MoodType.anxious.wash),
+  ];
+
+  /// How far each card behind the front one sits above it.
+  static const _step = 24.0;
+
+  // One round: type the question, pop the tags, rest, deal the card.
+  static const _typeUntil = 0.40;
+  static const _tagsUntil = 0.56;
+  static const _dealFrom = 0.72;
+
+  late final AnimationController _round;
+
+  /// Which prompt is at the front.
+  int _front = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _round =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 3400),
+          animationBehavior: AnimationBehavior.preserve,
+        )..addStatusListener((status) {
+          if (status != AnimationStatus.completed) return;
+          // The dealt card is now at the back: the same picture as the
+          // start of a round with the next card in front.
+          setState(() => _front = (_front + 1) % _prompts.length);
+          _round.value = 0;
+          _sync();
+        });
+    widget.appear.addStatusListener(_onAppear);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(ReflectScene oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.appear != widget.appear) {
+      oldWidget.appear.removeStatusListener(_onAppear);
+      widget.appear.addStatusListener(_onAppear);
+    }
+    _sync();
+  }
+
+  void _onAppear(AnimationStatus status) {
+    if (mounted) _sync();
+  }
+
+  /// Rounds start once the cards have arrived, and stop when the page
+  /// is left.
+  void _sync() {
+    final run =
+        widget.active && widget.appear.isCompleted && !context.reduceMotion;
+    if (run) {
+      if (!_round.isAnimating) _round.forward();
+    } else {
+      _round.stop();
+      if (widget.appear.isDismissed) _round.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.appear.removeStatusListener(_onAppear);
+    _round.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = context.reduceMotion;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final cardWidth = math.min(box.maxWidth * 0.8, 300.0);
+        final cardHeight = (box.maxHeight * 0.6).clamp(146.0, 178.0);
+        final face = widget.faceSize * 0.56;
+        final stackTop =
+            box.maxHeight - cardHeight - _step * (_prompts.length - 1);
+
+        return AnimatedBuilder(
+          animation: Listenable.merge([widget.appear, _round]),
+          builder: (context, _) {
+            final appear = widget.appear.value;
+            final round = _round.value;
+            final typed = still
+                ? 1.0
+                : progressBetween(round, 0.05, _typeUntil);
+            final tags = still
+                ? 1.0
+                : progressBetween(round, _typeUntil, _tagsUntil);
+            final deal = Curves.easeInOutCubic.transform(
+              progressBetween(round, _dealFrom, 1),
+            );
+            final faceUp = Motion.springCurve.transform(
+              progressBetween(appear, 0.35, 0.9),
+            );
+
+            // Back to front. The card being dealt is on top for the first
+            // half of its flight and underneath for the second.
+            final order = [
+              if (deal >= 0.5) 0,
+              for (var slot = _prompts.length - 1; slot > 0; slot--) slot,
+              if (deal < 0.5) 0,
+            ];
+
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  right: (box.maxWidth - cardWidth) / 2 + 14,
+                  top: stackTop - face * 0.62 + face * 0.7 * (1 - faceUp),
+                  child: Opacity(
+                    opacity: progressBetween(appear, 0.35, 0.5),
+                    child: MoodFace(
+                      mood: MoodType.calm,
+                      size: face,
+                      onDark: false,
+                    ),
+                  ),
+                ),
+                for (final slot in order)
+                  _card(
+                    slot: slot,
+                    deal: deal,
+                    appear: appear,
+                    typed: slot == 0 ? typed : 0,
+                    tags: slot == 0 ? tags : 0,
+                    caret:
+                        slot == 0 &&
+                        !still &&
+                        round < _tagsUntil &&
+                        (round * 14).floor().isEven,
+                    box: box,
+                    width: cardWidth,
+                    height: cardHeight,
+                  ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _card({
+    required int slot,
+    required double deal,
+    required double appear,
+    required double typed,
+    required double tags,
+    required bool caret,
+    required BoxConstraints box,
+    required double width,
+    required double height,
+  }) {
+    final prompt = _prompts[(_front + slot) % _prompts.length];
+    final last = _prompts.length - 1.0;
+
+    double dx = 0;
+    double depth; // 0 = front, growing towards the back
+    double spin = 0;
+    if (slot == 0) {
+      // Out to the side in an arc, and back in behind the others.
+      final arc = math.sin(deal * math.pi);
+      dx = arc * width * 0.62;
+      spin = arc * 0.2;
+      depth = last * deal;
+    } else {
+      // Everything else moves one place forward.
+      depth = slot - deal;
+    }
+
+    final arrive = progressBetween(appear, 0.1 + slot * 0.1, 0.6 + slot * 0.1);
+    final rise = Curves.easeOutCubic.transform(arrive);
+
+    return Positioned(
+      left: (box.maxWidth - width) / 2 + dx,
+      top: box.maxHeight - height - depth * _step + 80 * (1 - rise),
+      child: Opacity(
+        opacity: progressBetween(arrive, 0, 0.5),
+        child: Transform(
+          alignment: Alignment.bottomCenter,
+          transform: Matrix4.identity()
+            ..rotateZ(depth * 0.035 + spin)
+            ..scaleByDouble(1 - depth * 0.05, 1 - depth * 0.05, 1, 1),
+          child: _PromptCard(
+            prompt: prompt,
+            width: width,
+            height: height,
+            typed: typed,
+            tags: tags,
+            caret: caret,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PromptCard extends StatelessWidget {
+  const _PromptCard({
+    required this.prompt,
+    required this.width,
+    required this.height,
+    required this.typed,
+    required this.tags,
+    required this.caret,
+  });
+
+  final _Prompt prompt;
+  final double width;
+  final double height;
+
+  /// How much of the question is written so far, 0..1.
+  final double typed;
+
+  /// How far the tags have popped in, 0..1.
+  final double tags;
+  final bool caret;
+
+  @override
+  Widget build(BuildContext context) {
+    final question = prompt.question;
+    final shown = question.substring(0, (question.length * typed).round());
+    return Container(
+      width: width,
+      height: height,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: prompt.color,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(
+          color: AppColors.ink.withValues(alpha: 0.08),
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.ink,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  prompt.minutes,
+                  style: jakarta(
+                    size: 10,
+                    weight: FontWeight.w800,
+                    color: Colors.white,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Icon(
+                Icons.edit_note_rounded,
+                size: 22,
+                color: AppColors.ink.withValues(alpha: 0.35),
+              ),
+            ],
+          ),
+          const Spacer(),
+          SizedBox(
+            height: 44,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: shown),
+                    TextSpan(
+                      text: '|',
+                      style: TextStyle(
+                        color: caret ? AppColors.primary : Colors.transparent,
+                      ),
+                    ),
+                  ],
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.clip,
+                style: jakarta(
+                  size: 17,
+                  weight: FontWeight.w800,
+                  color: AppColors.ink,
+                  height: 1.25,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 26,
+            child: Row(
+              children: [
+                for (var i = 0; i < prompt.tags.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Transform.scale(
+                      scale: Motion.springCurve.transform(
+                        progressBetween(tags, i * 0.35, 0.65 + i * 0.35),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.ink.withValues(alpha: 0.07),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Text(
+                          prompt.tags[i],
+                          style: jakarta(
+                            size: 11.5,
+                            weight: FontWeight.w700,
+                            color: AppColors.ink.withValues(alpha: 0.75),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
