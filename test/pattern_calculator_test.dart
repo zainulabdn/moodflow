@@ -88,4 +88,45 @@ void main() {
       expect(PatternCalculator.longestStreak(const []), 0);
     });
   });
+
+  group('lastDays', () {
+    test('includes today and exactly the requested number of days', () {
+      final entries = [
+        entry(MoodType.good, hour: 23),
+        entry(MoodType.good, daysAgo: 6, hour: 0),
+        entry(MoodType.good, daysAgo: 7, hour: 23),
+      ];
+      final week = PatternCalculator.lastDays(entries, now, 7);
+      expect(week, [entries[0], entries[1]]);
+    });
+  });
+
+  group('trend', () {
+    test('has one point per day, oldest first, with gaps left empty', () {
+      final entries = [entry(MoodType.great), entry(MoodType.sad, daysAgo: 2)];
+      final trend = PatternCalculator.trend(entries, now, 4);
+
+      expect(trend, hasLength(4));
+      expect(trend.first.day, DateTime(2026, 11, 25));
+      expect(trend.last.day, DateTime(2026, 11, 28));
+      expect(trend.map((p) => p.score), [
+        null,
+        MoodType.sad.score,
+        null,
+        MoodType.great.score,
+      ]);
+      expect(trend[0].mood, isNull);
+      expect(trend[1].mood, MoodType.sad);
+    });
+
+    test('averages several check-ins on the same day', () {
+      final entries = [
+        entry(MoodType.great, hour: 9),
+        entry(MoodType.okay, hour: 20),
+      ];
+      final today = PatternCalculator.trend(entries, now, 1).single;
+      expect(today.score, closeTo(4.0, 1e-9));
+      expect(today.count, 2);
+    });
+  });
 }
