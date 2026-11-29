@@ -631,3 +631,77 @@ class _RingPainter extends CustomPainter {
       oldDelegate.from != from ||
       oldDelegate.to != to;
 }
+
+/// Short lines that shoot outwards from the centre, once, as [animation]
+/// runs from 0 to 1. A comic-book "pop".
+class BurstLines extends StatelessWidget {
+  const BurstLines({
+    super.key,
+    required this.animation,
+    required this.colors,
+    this.count = 14,
+    this.from = 0.55,
+    this.to = 1,
+  });
+
+  final Animation<double> animation;
+
+  /// Lines take these in turn.
+  final List<Color> colors;
+  final int count;
+  final double from;
+  final double to;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: CustomPaint(
+        size: Size.infinite,
+        painter: _BurstPainter(animation, colors, count, from, to),
+      ),
+    );
+  }
+}
+
+class _BurstPainter extends CustomPainter {
+  _BurstPainter(this.animation, this.colors, this.count, this.from, this.to)
+    : super(repaint: animation);
+
+  final Animation<double> animation;
+  final List<Color> colors;
+  final int count;
+  final double from;
+  final double to;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = animation.value;
+    if (t <= 0 || t >= 1 || colors.isEmpty) return;
+    final eased = Curves.easeOutCubic.transform(t);
+    final half = size.shortestSide / 2;
+    final inner = half * lerpDouble(from, to, eased)!;
+    // Lines start long and shrink to nothing as they fly out.
+    final length = half * 0.2 * (1 - eased);
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    for (var i = 0; i < count; i++) {
+      final color = colors[i % colors.length];
+      // Every other line is shorter, for a hand-drawn rhythm.
+      final scale = i.isEven ? 1.0 : 0.6;
+      canvas.drawLine(
+        Offset(0, -inner),
+        Offset(0, -inner - length * scale),
+        Paint()
+          ..color = color.withValues(alpha: color.a * (1 - t * t))
+          ..strokeWidth = math.max(half * 0.028, 2)
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.rotate(2 * math.pi / count);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BurstPainter oldDelegate) =>
+      !listEquals(oldDelegate.colors, colors) || oldDelegate.count != count;
+}
