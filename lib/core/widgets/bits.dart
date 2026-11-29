@@ -382,3 +382,54 @@ class PillButton extends StatelessWidget {
     );
   }
 }
+
+/// Section label ("FOR YOU") that drifts slightly against the scroll, for a
+/// touch of parallax.
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(this.text, {super.key, this.trailing});
+
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Row(
+      children: [
+        Expanded(
+          child: Text(text.toUpperCase(), style: AppText.label(context)),
+        ),
+        ?trailing,
+      ],
+    );
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position == null || context.reduceMotion) return row;
+    return _Parallax(position: position, child: row);
+  }
+}
+
+class _Parallax extends StatelessWidget {
+  const _Parallax({required this.position, required this.child});
+
+  final ScrollPosition position;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: position,
+      builder: (context, child) {
+        // Where this label sits in the viewport, measured from the last
+        // layout: 0 at the top edge, 1 at the bottom.
+        var shift = 0.0;
+        final box = context.findRenderObject();
+        if (box is RenderBox && box.hasSize && position.hasViewportDimension) {
+          final y = box.localToGlobal(Offset.zero).dy;
+          final fraction = (y / position.viewportDimension).clamp(0.0, 1.2);
+          shift = (fraction - 0.5) * 14;
+        }
+        return Transform.translate(offset: Offset(0, shift), child: child);
+      },
+      child: child,
+    );
+  }
+}
