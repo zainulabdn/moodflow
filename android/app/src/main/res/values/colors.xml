@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same as SplashScreen.background in lib/features/splash, so the
+         system's launch window and the Flutter splash look like one. -->
+    <color name="splash_background">#14142B</color>
+</resources>
