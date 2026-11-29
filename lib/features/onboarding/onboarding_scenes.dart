@@ -615,3 +615,266 @@ class _PromptCard extends StatelessWidget {
     );
   }
 }
+
+/// Page three: a week of check-ins builds itself. Bars spring up one by
+/// one, a face lands on each, the streak counts up, and then the bars keep
+/// swaying like a slow wave.
+class InsightsScene extends StatefulWidget {
+  const InsightsScene({
+    super.key,
+    required this.appear,
+    required this.active,
+    required this.faceSize,
+  });
+
+  final Animation<double> appear;
+  final bool active;
+  final double faceSize;
+
+  @override
+  State<InsightsScene> createState() => _InsightsSceneState();
+}
+
+class _InsightsSceneState extends State<InsightsScene>
+    with SingleTickerProviderStateMixin {
+  static const _week = [
+    (mood: MoodType.okay, height: 0.5, day: 'M'),
+    (mood: MoodType.good, height: 0.72, day: 'T'),
+    (mood: MoodType.sad, height: 0.3, day: 'W'),
+    (mood: MoodType.calm, height: 0.62, day: 'T'),
+    (mood: MoodType.good, height: 0.8, day: 'F'),
+    (mood: MoodType.great, height: 0.92, day: 'S'),
+    (mood: MoodType.great, height: 0.86, day: 'S'),
+  ];
+
+  /// Seconds, for the sway.
+  late final AnimationController _clock;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = AnimationController(
+      vsync: this,
+      upperBound: 3600,
+      duration: const Duration(hours: 1),
+      animationBehavior: AnimationBehavior.preserve,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(InsightsScene oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    final run = widget.active && !context.reduceMotion;
+    if (run && !_clock.isAnimating) {
+      _clock.repeat();
+    } else if (!run && _clock.isAnimating) {
+      _clock.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final cardWidth = math.min(box.maxWidth, 340.0);
+        final cardHeight = (box.maxHeight * 0.76).clamp(150.0, 236.0);
+        final face = widget.faceSize * 0.56;
+
+        return AnimatedBuilder(
+          animation: Listenable.merge([widget.appear, _clock]),
+          builder: (context, _) {
+            final appear = widget.appear.value;
+            final cardUp = Curves.easeOutCubic.transform(
+              progressBetween(appear, 0, 0.45),
+            );
+            final faceUp = Motion.springCurve.transform(
+              progressBetween(appear, 0.3, 0.85),
+            );
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: (box.maxWidth - cardWidth) / 2 + 16,
+                  top:
+                      box.maxHeight -
+                      cardHeight -
+                      face * 0.62 +
+                      face * 0.7 * (1 - faceUp),
+                  child: Opacity(
+                    opacity: progressBetween(appear, 0.3, 0.45),
+                    child: MoodFace(
+                      mood: MoodType.great,
+                      size: face,
+                      onDark: false,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: (box.maxWidth - cardWidth) / 2,
+                  top: box.maxHeight - cardHeight + 60 * (1 - cardUp),
+                  width: cardWidth,
+                  height: cardHeight,
+                  child: Opacity(
+                    opacity: progressBetween(appear, 0, 0.25),
+                    child: _weekCard(appear),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _weekCard(double appear) {
+    final days = (_week.length * progressBetween(appear, 0.45, 0.95)).round();
+    final time = _clock.value;
+    // The sway fades in once everything has landed.
+    final sway = progressBetween(appear, 0.9, 1);
+    final label = jakarta(
+      size: 10.5,
+      weight: FontWeight.w700,
+      color: AppColors.ink.withValues(alpha: 0.45),
+      letterSpacing: 1,
+    );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(
+          color: AppColors.ink.withValues(alpha: 0.08),
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Text('THIS WEEK', style: label),
+              const Spacer(),
+              Transform(
+                alignment: Alignment.bottomCenter,
+                transform: Matrix4.identity()
+                  ..scaleByDouble(1, 1 + 0.1 * sway * math.sin(time * 9), 1, 1),
+                child: const Icon(
+                  Icons.local_fire_department_rounded,
+                  size: 16,
+                  color: AppColors.badge,
+                ),
+              ),
+              const SizedBox(width: 3),
+              Text(
+                days == 1 ? '1 day' : '$days days',
+                style: jakarta(
+                  size: 12,
+                  weight: FontWeight.w800,
+                  color: AppColors.ink,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, chart) {
+                final faceSize = (chart.maxWidth / _week.length - 8).clamp(
+                  14.0,
+                  26.0,
+                );
+                final tallest = math.max(0.0, chart.maxHeight - faceSize - 5);
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (var i = 0; i < _week.length; i++)
+                      Expanded(
+                        child: _bar(
+                          index: i,
+                          appear: appear,
+                          wave: sway * 0.04 * math.sin(time * 2.2 - i * 0.7),
+                          faceSize: faceSize,
+                          tallest: tallest,
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (final day in _week)
+                Expanded(
+                  child: Center(child: Text(day.day, style: label)),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bar({
+    required int index,
+    required double appear,
+    required double wave,
+    required double faceSize,
+    required double tallest,
+  }) {
+    final day = _week[index];
+    final start = 0.15 + index * 0.04;
+    final grow = Motion.springCurve.transform(
+      progressBetween(appear, start, start + 0.4),
+    );
+    final land = Motion.springCurve.transform(
+      progressBetween(appear, start + 0.25, start + 0.55),
+    );
+    final height = (tallest * day.height * grow * (1 + wave)).clamp(
+      0.0,
+      tallest,
+    );
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Transform.scale(
+          scale: land,
+          alignment: Alignment.bottomCenter,
+          child: StaticMoodFace(
+            mood: day.mood,
+            size: faceSize,
+            simple: true,
+            onDark: false,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Container(
+          width: faceSize,
+          height: height,
+          decoration: BoxDecoration(
+            color: day.mood.color,
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+      ],
+    );
+  }
+}
