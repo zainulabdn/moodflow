@@ -7,6 +7,8 @@ import '../../app/theme.dart';
 import '../../app/tokens.dart';
 import '../../core/dates.dart';
 import '../../core/face/mood_face.dart';
+import '../../core/motion.dart';
+import '../../core/widgets/bits.dart';
 import '../../data/models/mood_type.dart';
 import '../../data/pattern_calculator.dart';
 
@@ -251,4 +253,170 @@ class _WipeClipper extends CustomClipper<Rect> {
 
   @override
   bool shouldReclip(_WipeClipper oldClipper) => oldClipper.progress != progress;
+}
+
+/// How often each mood was logged, as a donut that sweeps in clockwise.
+class DonutChart extends StatefulWidget {
+  const DonutChart({super.key, required this.distribution});
+
+  final Map<MoodType, int> distribution;
+
+  @override
+  State<DonutChart> createState() => _DonutChartState();
+}
+
+class _DonutChartState extends State<DonutChart>
+    with SingleTickerProviderStateMixin, _PlayOnce {
+  @override
+  Duration get playDuration => const Duration(milliseconds: 900);
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final distribution = widget.distribution;
+    final total = distribution.values.fold(0, (sum, count) => sum + count);
+
+    if (total == 0) {
+      return SizedBox(
+        height: 120,
+        child: Center(
+          child: Text(
+            'No check-ins in this range yet',
+            style: AppText.muted(context, size: 13),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        RepaintBoundary(
+          child: SizedBox.square(
+            dimension: 132,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                AnimatedBuilder(
+                  animation: play,
+                  builder: (context, child) => ClipPath(
+                    clipper: _SweepClipper(Motion.curve.transform(play.value)),
+                    child: child,
+                  ),
+                  child: PieChart(
+                    duration: Duration.zero,
+                    PieChartData(
+                      startDegreeOffset: -90,
+                      centerSpaceRadius: 40,
+                      sectionsSpace: distribution.length > 1 ? 3 : 0,
+                      pieTouchData: PieTouchData(enabled: false),
+                      sections: [
+                        for (final MapEntry(key: mood, value: count)
+                            in distribution.entries)
+                          PieChartSectionData(
+                            value: count.toDouble(),
+                            color: mood.color,
+                            radius: 24,
+                            showTitle: false,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CountUp(
+                      value: total.toDouble(),
+                      style: jakarta(
+                        size: 22,
+                        weight: FontWeight.w800,
+                        color: palette.text,
+                        height: 1,
+                      ),
+                    ),
+                    Text(
+                      total == 1 ? 'entry' : 'entries',
+                      style: AppText.muted(context, size: 10),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpace.md),
+        Expanded(
+          child: Column(
+            children: [
+              for (final MapEntry(key: mood, value: count)
+                  in distribution.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: mood.color,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          mood.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: jakarta(
+                            size: 13,
+                            weight: FontWeight.w600,
+                            color: palette.text,
+                          ),
+                        ),
+                      ),
+                      CountUp(
+                        value: count / total * 100,
+                        suffix: '%',
+                        style: jakarta(
+                          size: 13,
+                          weight: FontWeight.w800,
+                          color: palette.text,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A pie slice that grows clockwise from 12 o'clock.
+class _SweepClipper extends CustomClipper<Path> {
+  const _SweepClipper(this.progress);
+
+  final double progress;
+
+  @override
+  Path getClip(Size size) {
+    if (progress >= 0.999) return Path()..addRect(Offset.zero & size);
+    final center = size.center(Offset.zero);
+    return Path()
+      ..moveTo(center.dx, center.dy)
+      ..arcTo(
+        Rect.fromCircle(center: center, radius: size.longestSide),
+        -math.pi / 2,
+        2 * math.pi * progress,
+        false,
+      )
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_SweepClipper oldClipper) =>
+      oldClipper.progress != progress;
 }
