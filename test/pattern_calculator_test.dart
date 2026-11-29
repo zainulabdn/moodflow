@@ -166,4 +166,95 @@ void main() {
       expect(distribution.keys, [MoodType.great, MoodType.sad]);
     });
   });
+
+  group('bestWeekday', () {
+    test('is the weekday with the highest average', () {
+      // now is a Saturday: 0 days ago = Sat, 1 = Fri, 7 = previous Sat.
+      final entries = [
+        entry(MoodType.great),
+        entry(MoodType.good, daysAgo: 7),
+        entry(MoodType.sad, daysAgo: 1),
+        entry(MoodType.okay, daysAgo: 5),
+      ];
+      final best = PatternCalculator.bestWeekday(entries)!;
+      expect(best.weekday, DateTime.saturday);
+      expect(best.name, 'Saturday');
+      expect(best.count, 2);
+      expect(best.average, closeTo((5.0 + 4.2) / 2, 1e-9));
+    });
+
+    test('is null without entries', () {
+      expect(PatternCalculator.bestWeekday(const []), isNull);
+    });
+  });
+
+  group('topActivity', () {
+    test('picks the activity with the biggest lift over other entries', () {
+      final entries = [
+        entry(MoodType.great, activities: ['Exercise']),
+        entry(MoodType.good, daysAgo: 1, activities: ['Exercise', 'Work']),
+        entry(MoodType.sad, daysAgo: 2, activities: ['Work']),
+        entry(MoodType.okay, daysAgo: 3, activities: ['Work']),
+      ];
+      final top = PatternCalculator.topActivity(entries)!;
+      expect(top.activity, 'Exercise');
+      expect(top.count, 2);
+      // Exercise days average 4.6; the two days without it average 2.4.
+      expect(top.average, closeTo(4.6, 1e-9));
+      expect(top.lift, closeTo(2.2, 1e-9));
+    });
+
+    test('ignores activities logged fewer than minCount times', () {
+      final entries = [
+        entry(MoodType.great, activities: ['Travel']),
+        entry(MoodType.sad, daysAgo: 1, activities: ['Work']),
+        entry(MoodType.sad, daysAgo: 2, activities: ['Work']),
+      ];
+      // Travel has the best average but only one entry; Work drags mood
+      // down, so nothing qualifies as a booster.
+      expect(PatternCalculator.topActivity(entries), isNull);
+    });
+
+    test('is null when no activity beats the rest', () {
+      final entries = [
+        entry(MoodType.okay, activities: ['Work']),
+        entry(MoodType.okay, daysAgo: 1, activities: ['Work']),
+        entry(MoodType.okay, daysAgo: 2),
+      ];
+      expect(PatternCalculator.topActivity(entries), isNull);
+    });
+  });
+
+  group('time of day', () {
+    test('sorts hours into the right part of the day', () {
+      DayPart at(int hour) => DayPart.of(DateTime(2026, 11, 28, hour));
+      expect(at(4), DayPart.night);
+      expect(at(5), DayPart.morning);
+      expect(at(11), DayPart.morning);
+      expect(at(12), DayPart.afternoon);
+      expect(at(16), DayPart.afternoon);
+      expect(at(17), DayPart.evening);
+      expect(at(21), DayPart.evening);
+      expect(at(22), DayPart.night);
+      expect(at(0), DayPart.night);
+    });
+
+    test('averages per part and always returns all four parts in order', () {
+      final entries = [
+        entry(MoodType.sad, hour: 8),
+        entry(MoodType.okay, hour: 9),
+        entry(MoodType.great, hour: 19),
+      ];
+      final parts = PatternCalculator.byDayPart(entries);
+      expect(parts.map((p) => p.part), DayPart.values);
+      expect(parts[0].average, closeTo(2.4, 1e-9));
+      expect(parts[0].count, 2);
+      expect(parts[1].average, isNull);
+      expect(parts[2].average, 5.0);
+      expect(parts[3].count, 0);
+
+      expect(PatternCalculator.bestDayPart(entries)!.part, DayPart.evening);
+      expect(PatternCalculator.bestDayPart(const []), isNull);
+    });
+  });
 }
