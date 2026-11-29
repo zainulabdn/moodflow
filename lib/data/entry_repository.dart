@@ -61,3 +61,37 @@ class HiveEntryRepository implements EntryRepository {
   @override
   Future<void> clear() => _box.clear();
 }
+
+/// In-memory store for tests and previews.
+class MemoryEntryRepository implements EntryRepository {
+  MemoryEntryRepository([Iterable<MoodEntry> initial = const []]) {
+    for (final entry in initial) {
+      _entries[entry.id] = entry;
+    }
+  }
+
+  final Map<String, MoodEntry> _entries = {};
+
+  @override
+  List<MoodEntry> all() => _newestFirst(_entries.values);
+
+  @override
+  Future<void> save(MoodEntry entry) async => _entries[entry.id] = entry;
+
+  @override
+  Future<void> saveAll(Iterable<MoodEntry> entries) async {
+    for (final entry in entries) {
+      _entries[entry.id] = entry;
+    }
+  }
+
+  @override
+  Future<void> delete(String id) async => _entries.remove(id);
+
+  @override
+  Future<void> deleteWhere(bool Function(MoodEntry entry) test) async =>
+      _entries.removeWhere((_, entry) => test(entry));
+
+  @override
+  Future<void> clear() async => _entries.clear();
+}
