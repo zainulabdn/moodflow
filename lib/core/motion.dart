@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
 /// Motion constants from SPEC.md section 5.
@@ -52,4 +53,28 @@ class SpringCurve extends Curve {
             (math.cos(omegaD * time) +
                 (zeta * omega0 / omegaD) * math.sin(omegaD * time));
   }
+}
+
+extension SpringController on AnimationController {
+  /// Drives this (unbounded) controller to [target] with real spring physics,
+  /// carrying over [velocity] from a drag.
+  TickerFuture springTo(
+    double target, {
+    double velocity = 0,
+    SpringDescription spring = Motion.spring,
+  }) {
+    return animateWith(SpringSimulation(spring, value, target, velocity));
+  }
+}
+
+extension MotionContext on BuildContext {
+  /// True when the user asked the system to reduce motion.
+  bool get reduceMotion => MediaQuery.disableAnimationsOf(this);
+}
+
+/// iOS-style rubber banding: the further you drag past the edge, the less the
+/// content follows. Returns the distance to actually show.
+double rubberBand(double overscroll, double dimension, {double c = 0.55}) {
+  if (overscroll <= 0 || dimension <= 0) return 0;
+  return (1 - (1 / ((overscroll * c / dimension) + 1))) * dimension;
 }
