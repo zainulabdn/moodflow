@@ -233,4 +233,38 @@ void main() {
     await run(tester, 2500);
     expect(find.text('What is still on your mind from today?'), findsOneWidget);
   });
+
+  testWidgets('with reduce motion on, the check-in still works end to end', (
+    tester,
+  ) async {
+    useScreen(tester, const Size(360, 640));
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    final entries = MemoryEntryRepository();
+    await tester.pumpWidget(app(entries: entries));
+    await run(tester, 400);
+
+    await tester.tap(find.bySemanticsLabel('New check-in'));
+    await run(tester, 400);
+    expect(find.text('Choose your mood'), findsOneWidget);
+
+    // The mood still changes on a swipe, just without the spring.
+    await tester.drag(find.byType(MoodFace).first, const Offset(140, 0));
+    await run(tester, 300);
+    expect(find.text(MoodType.okay.previous.label), findsWidgets);
+
+    await tester.tap(find.text('Choose your mood'));
+    await run(tester, 400);
+    await tester.tap(find.text('Save check-in'));
+    await run(tester, 400);
+    expect(entries.all().single.mood, MoodType.okay.previous);
+    expect(find.text('Check-in saved'), findsOneWidget);
+
+    // The result stays on screen for its full time, then moves on.
+    await run(tester, 3400);
+    expect(find.text('What helped you feel settled today?'), findsNothing);
+    expect(find.text('What made you feel this way?'), findsOneWidget);
+  });
 }
