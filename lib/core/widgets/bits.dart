@@ -228,3 +228,49 @@ class CountUp extends StatelessWidget {
     );
   }
 }
+
+/// A number that flips up to its new value, like a split-flap board.
+class FlipNumber extends StatelessWidget {
+  const FlipNumber({super.key, required this.value, required this.style});
+
+  final int value;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text('$value', key: ValueKey(value), style: style);
+    if (context.reduceMotion) return text;
+    return AnimatedSwitcher(
+      duration: Motion.page,
+      switchInCurve: Motion.curve,
+      switchOutCurve: Motion.curve,
+      transitionBuilder: (child, animation) {
+        final incoming = child.key == ValueKey(value);
+        return AnimatedBuilder(
+          animation: animation,
+          builder: (context, child) {
+            final t = animation.value;
+            // New number rises from below; old one leaves upwards.
+            final shift = (1 - t) * (incoming ? 18 : -18);
+            final angle = (1 - t) * (incoming ? -1.2 : 1.2);
+            return Opacity(
+              opacity: t.clamp(0.0, 1.0),
+              child: Transform.translate(
+                offset: Offset(0, shift),
+                child: Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.003)
+                    ..rotateX(angle),
+                  child: child,
+                ),
+              ),
+            );
+          },
+          child: child,
+        );
+      },
+      child: text,
+    );
+  }
+}
