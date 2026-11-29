@@ -420,3 +420,102 @@ class _SweepClipper extends CustomClipper<Path> {
   bool shouldReclip(_SweepClipper oldClipper) =>
       oldClipper.progress != progress;
 }
+
+/// Four bars: average mood in the morning, afternoon, evening and at night.
+class DayPartBars extends StatelessWidget {
+  const DayPartBars({super.key, required this.parts});
+
+  final List<DayPartInsight> parts;
+
+  static const _barHeight = 84.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (final (index, insight) in parts.indexed)
+          Expanded(
+            child: Column(
+              children: [
+                SizedBox(
+                  height: _barHeight,
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: _Bar(
+                      // Scores run from 1 to 5.
+                      fraction: insight.average == null
+                          ? 0.06
+                          : ((insight.average! - 0.4) / 4.6).clamp(0.1, 1.0),
+                      color: insight.average == null
+                          ? palette.muted.withValues(alpha: 0.25)
+                          : MoodType.nearestTo(insight.average!).color,
+                      delay: Motion.stagger * index,
+                      maxHeight: _barHeight,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  insight.average?.toStringAsFixed(1) ?? '–',
+                  style: jakarta(
+                    size: 13,
+                    weight: FontWeight.w800,
+                    color: palette.text,
+                  ),
+                ),
+                Text(
+                  insight.part.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.muted(context, size: 10),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Bar extends StatelessWidget {
+  const _Bar({
+    required this.fraction,
+    required this.color,
+    required this.delay,
+    required this.maxHeight,
+  });
+
+  final double fraction;
+  final Color color;
+  final Duration delay;
+  final double maxHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = Container(
+      width: 30,
+      height: maxHeight * fraction,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(10),
+      ),
+    );
+    if (context.reduceMotion) return bar;
+    // Grow from the baseline, each bar a beat after the one before.
+    final total = Motion.hero + delay;
+    final start = delay.inMilliseconds / total.inMilliseconds;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: total,
+      curve: Interval(start, 1, curve: Motion.springCurve),
+      builder: (context, t, child) => Transform.scale(
+        scaleY: t.clamp(0.0, 1.2),
+        alignment: Alignment.bottomCenter,
+        child: child,
+      ),
+      child: bar,
+    );
+  }
+}
