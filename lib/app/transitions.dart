@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -54,4 +56,61 @@ CustomTransitionPage<T> heroPage<T>({
       );
     },
   );
+}
+
+/// The page opens as a growing circle centred on [center], e.g. the "+"
+/// button that was tapped.
+CustomTransitionPage<T> circularRevealPage<T>({
+  required LocalKey key,
+  required Widget child,
+  required Offset center,
+}) {
+  return CustomTransitionPage<T>(
+    key: key,
+    child: child,
+    transitionDuration: Motion.page,
+    reverseTransitionDuration: Motion.page,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (context.reduceMotion) {
+        return FadeTransition(opacity: animation, child: child);
+      }
+      return AnimatedBuilder(
+        animation: animation,
+        builder: (context, child) {
+          return ClipPath(
+            clipper: _CircleClipper(
+              center: center,
+              progress: Curves.easeInOutCubic.transform(animation.value),
+            ),
+            child: child,
+          );
+        },
+        child: child,
+      );
+    },
+  );
+}
+
+class _CircleClipper extends CustomClipper<Path> {
+  const _CircleClipper({required this.center, required this.progress});
+
+  final Offset center;
+  final double progress;
+
+  /// Starts at the size of the "+" button.
+  static const _startRadius = 30.0;
+
+  @override
+  Path getClip(Size size) {
+    // Far enough to cover the corner furthest from the centre.
+    final dx = math.max(center.dx, size.width - center.dx);
+    final dy = math.max(center.dy, size.height - center.dy);
+    final full = math.sqrt(dx * dx + dy * dy);
+    final radius = lerpDouble(_startRadius, full, progress)!;
+    return Path()..addOval(Rect.fromCircle(center: center, radius: radius));
+  }
+
+  @override
+  bool shouldReclip(_CircleClipper oldClipper) =>
+      oldClipper.progress != progress || oldClipper.center != center;
 }
