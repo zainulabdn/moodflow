@@ -195,3 +195,36 @@ class _SweepPainter extends CustomPainter {
   @override
   bool shouldRepaint(_SweepPainter oldDelegate) => false;
 }
+
+/// A number that counts up from zero when it first appears and whenever
+/// [value] changes.
+class CountUp extends StatelessWidget {
+  const CountUp({
+    super.key,
+    required this.value,
+    required this.style,
+    this.decimals = 0,
+    this.suffix = '',
+    this.duration = const Duration(milliseconds: 800),
+  });
+
+  final double value;
+  final TextStyle style;
+  final int decimals;
+  final String suffix;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.reduceMotion) {
+      return Text('${value.toStringAsFixed(decimals)}$suffix', style: style);
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value),
+      duration: duration,
+      curve: Motion.curve,
+      builder: (context, shown, _) =>
+          Text('${shown.toStringAsFixed(decimals)}$suffix', style: style),
+    );
+  }
+}
