@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/dates.dart';
 import '../core/haptics.dart';
 import 'entry_repository.dart';
 import 'models/mood_entry.dart';
 import 'notification_service.dart';
+import 'pattern_calculator.dart';
 import 'seed_data.dart';
 import 'settings_repository.dart';
 
@@ -107,3 +109,25 @@ class SettingsNotifier extends Notifier<AppSettings> {
 final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
   SettingsNotifier.new,
 );
+
+/// Current streak in days.
+final streakProvider = Provider<int>((ref) {
+  return PatternCalculator.streak(
+    ref.watch(entriesProvider),
+    ref.watch(clockProvider)(),
+  );
+});
+
+/// Today's most recent check-in, if there is one.
+final todayEntryProvider = Provider<MoodEntry?>((ref) {
+  final today = ref.watch(clockProvider)();
+  for (final entry in ref.watch(entriesProvider)) {
+    if (isSameDay(entry.createdAt, today)) return entry;
+  }
+  return null;
+});
+
+/// Entries grouped by day key (`2026-11-28`), each list newest first.
+final entriesByDayProvider = Provider<Map<String, List<MoodEntry>>>((ref) {
+  return PatternCalculator.groupByDay(ref.watch(entriesProvider));
+});
