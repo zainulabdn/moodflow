@@ -109,3 +109,75 @@ class EnterOn extends StatelessWidget {
     );
   }
 }
+
+/// A headline whose words spring up one after another over the
+/// [from]..[to] stretch of [animation]. Line breaks in [text] are kept.
+class RiseText extends StatelessWidget {
+  const RiseText(
+    this.text, {
+    super.key,
+    required this.animation,
+    required this.style,
+    this.from = 0,
+    this.to = 1,
+  });
+
+  final String text;
+  final Animation<double> animation;
+  final TextStyle style;
+  final double from;
+  final double to;
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = [for (final line in text.split('\n')) line.split(' ')];
+    final wordCount = lines.fold(0, (count, line) => count + line.length);
+    final fontSize = style.fontSize ?? 14;
+    // Every word takes half the stretch; the starts are spread over the
+    // other half.
+    final length = (to - from) / 2;
+    final step = wordCount > 1 ? length / (wordCount - 1) : 0.0;
+
+    return Semantics(
+      label: text.replaceAll('\n', ' '),
+      child: ExcludeSemantics(
+        child: AnimatedBuilder(
+          animation: animation,
+          builder: (context, _) {
+            var index = 0;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final line in lines)
+                  Wrap(
+                    spacing: fontSize * 0.26,
+                    children: [
+                      for (final word in line)
+                        _word(word, from + step * index++, length, fontSize),
+                    ],
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _word(String word, double start, double length, double fontSize) {
+    final t = progressBetween(animation.value, start, start + length);
+    final label = Text(word, style: style);
+    if (t >= 1) return label;
+    return Opacity(
+      opacity: progressBetween(t, 0, 0.4),
+      child: Transform.translate(
+        offset: Offset(
+          0,
+          fontSize * 0.8 * (1 - Motion.springCurve.transform(t)),
+        ),
+        child: label,
+      ),
+    );
+  }
+}
