@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
@@ -872,6 +873,85 @@ class _InsightsSceneState extends State<InsightsScene>
           decoration: BoxDecoration(
             color: day.mood.color,
             borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Page four: a character that watches the name being typed and cheers
+/// when the reminder goes on.
+class SetupScene extends StatelessWidget {
+  const SetupScene({
+    super.key,
+    required this.appear,
+    required this.faceSize,
+    required this.look,
+    required this.cheer,
+  });
+
+  final Animation<double> appear;
+  final double faceSize;
+
+  /// Where the character looks. Down, while the name field has focus.
+  final ValueListenable<Offset> look;
+  final Animation<double> cheer;
+
+  static const mood = MoodType.good;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: EnterOn(
+            animation: appear,
+            from: 0.3,
+            to: 0.85,
+            offset: Offset.zero,
+            scale: 0.6,
+            spring: true,
+            child: MoodDoodles(
+              mood: mood,
+              colors: _doodleColors(mood),
+              scale: 1.25,
+              count: 9,
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: BurstLines(
+            animation: appear.drive(
+              CurveTween(curve: const Interval(0.25, 0.8)),
+            ),
+            colors: [Colors.white, mood.color],
+            from: 0.5,
+            to: 0.96,
+          ),
+        ),
+        EnterOn(
+          animation: appear,
+          to: 0.6,
+          offset: const Offset(0, 24),
+          scale: 0.5,
+          spring: true,
+          child: AnimatedBuilder(
+            animation: cheer,
+            // A small hop while it cheers.
+            builder: (context, child) => Transform.translate(
+              offset: Offset(0, -faceSize * 0.12 * cheer.value),
+              child: child,
+            ),
+            child: MoodFace(
+              mood: mood,
+              size: faceSize,
+              look: look,
+              cheer: cheer,
+              onDark: false,
+            ),
           ),
         ),
       ],
