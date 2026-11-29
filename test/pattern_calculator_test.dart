@@ -3,6 +3,7 @@ import 'package:moodflow/core/dates.dart';
 import 'package:moodflow/data/models/mood_entry.dart';
 import 'package:moodflow/data/models/mood_type.dart';
 import 'package:moodflow/data/pattern_calculator.dart';
+import 'package:moodflow/data/seed_data.dart';
 
 /// Saturday 28 November 2026, 3 PM.
 final now = DateTime(2026, 11, 28, 15);
@@ -255,6 +256,39 @@ void main() {
 
       expect(PatternCalculator.bestDayPart(entries)!.part, DayPart.evening);
       expect(PatternCalculator.bestDayPart(const []), isNull);
+    });
+  });
+
+  group('seed data', () {
+    test('is the same every time for the same day', () {
+      final first = SeedData.generate(now: now);
+      final second = SeedData.generate(now: now);
+      expect(first, second);
+      expect(first, isNotEmpty);
+    });
+
+    test('covers the 30 days before today and leaves today free', () {
+      final entries = SeedData.generate(now: now);
+      final today = dayOnly(now);
+      final oldest = addDays(today, -30);
+      for (final seeded in entries) {
+        expect(seeded.isSeed, isTrue);
+        expect(seeded.createdAt.isBefore(today), isTrue);
+        expect(seeded.createdAt.isBefore(oldest), isFalse);
+        expect(seeded.energy, inInclusiveRange(1, 5));
+      }
+    });
+
+    test('keeps the last week complete, so there is a streak to extend', () {
+      final entries = SeedData.generate(now: now);
+      expect(PatternCalculator.streak(entries, now), greaterThanOrEqualTo(7));
+    });
+
+    test('gives the pattern cards something to find', () {
+      final entries = SeedData.generate(now: now);
+      expect(PatternCalculator.bestWeekday(entries), isNotNull);
+      expect(PatternCalculator.topActivity(entries), isNotNull);
+      expect(PatternCalculator.distribution(entries).length, greaterThan(3));
     });
   });
 }
