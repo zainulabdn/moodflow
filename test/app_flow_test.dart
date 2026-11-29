@@ -8,12 +8,14 @@ import 'package:moodflow/app/app.dart';
 import 'package:moodflow/app/router.dart';
 import 'package:moodflow/core/face/mood_face.dart';
 import 'package:moodflow/data/entry_repository.dart';
+import 'package:moodflow/data/models/mood_entry.dart';
 import 'package:moodflow/data/models/mood_type.dart';
 import 'package:moodflow/data/notification_service.dart';
 import 'package:moodflow/data/providers.dart';
 import 'package:moodflow/data/seed_data.dart';
 import 'package:moodflow/data/settings_repository.dart';
 import 'package:moodflow/features/home/hero_card.dart';
+import 'package:moodflow/features/splash/splash_screen.dart';
 
 /// Saturday 28 November 2026, 3 PM.
 final now = DateTime(2026, 11, 28, 15);
@@ -266,5 +268,216 @@ void main() {
     await run(tester, 3400);
     expect(find.text('What helped you feel settled today?'), findsNothing);
     expect(find.text('What made you feel this way?'), findsOneWidget);
+  });
+
+  group('splash and welcome pages', () {
+    /// Plays the splash to its end.
+    Future<void> pastSplash(WidgetTester tester) async {
+      expect(find.byType(SplashScreen), findsOneWidget);
+      await run(tester, 3400);
+      expect(find.byType(SplashScreen), findsNothing);
+    }
+
+    Future<void> next(WidgetTester tester) async {
+      await tester.tap(find.text('Continue'));
+      await run(tester, 1500);
+    }
+
+    for (final size in const [
+      Size(360, 640),
+      Size(430, 932),
+      Size(820, 1180),
+    ]) {
+      testWidgets('every launch plays them, also for a returning user, '
+          'at $size', (tester) async {
+        useScreen(tester, size);
+        final settings = MemorySettingsRepository(
+          const AppSettings(name: 'Zain', reminderMinutes: 7 * 60 + 30),
+        );
+        await tester.pumpWidget(
+          app(
+            entries: MemoryEntryRepository(),
+            settingsRepository: settings,
+            start: Routes.welcome,
+          ),
+        );
+        await tester.pump();
+        expect(find.bySemanticsLabel('MoodFlow'), findsOneWidget);
+        await pastSplash(tester);
+
+        expect(find.bySemanticsLabel(RegExp('Every feeling')), findsOneWidget);
+        // The character changes mood by itself.
+        expect(find.text('Great'), findsOneWidget);
+        await run(tester, 2000);
+        expect(find.text('Good'), findsOneWidget);
+
+        await next(tester);
+        expect(
+          find.bySemanticsLabel(RegExp('think it through')),
+          findsOneWidget,
+        );
+        // Long enough for a card to be typed and dealt to the back.
+        await run(tester, 4000);
+
+        await next(tester);
+        expect(
+          find.bySemanticsLabel(RegExp('moves your mood')),
+          findsOneWidget,
+        );
+        expect(find.text('7 days'), findsOneWidget);
+
+        await next(tester);
+        // The last page shows what was saved before.
+        expect(
+          find.bySemanticsLabel(RegExp('Good to see you, Zain')),
+          findsOneWidget,
+        );
+        expect(find.text('Zain'), findsOneWidget);
+        expect(find.text('7:30 AM'), findsOneWidget);
+
+        await tester.tap(find.text("Start today's check-in"));
+        await run(tester, 2500);
+        expect(find.text('Choose your mood'), findsOneWidget);
+        expect(settings.load().name, 'Zain');
+      });
+    }
+
+    testWidgets('first launch: name and reminder are saved', (tester) async {
+      useScreen(tester, const Size(360, 640));
+      final settings = MemorySettingsRepository();
+      await tester.pumpWidget(
+        app(
+          entries: MemoryEntryRepository(),
+          settingsRepository: settings,
+          start: Routes.welcome,
+        ),
+      );
+      await pastSplash(tester);
+      await next(tester);
+      await next(tester);
+      await next(tester);
+
+      expect(find.bySemanticsLabel(RegExp('Make it yours')), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Zain');
+      await tester.tap(find.bySemanticsLabel('Remind me every day'));
+      await run(tester, 1200);
+
+      await tester.tap(find.text("Start today's check-in"));
+      await run(tester, 2500);
+
+      expect(find.text('Choose your mood'), findsOneWidget);
+      final saved = settings.load();
+      expect(saved.name, 'Zain');
+      // Permission was granted, so the reminder is on at the default time.
+      expect(saved.reminderEnabled, isTrue);
+      expect(saved.reminderMinutes, 20 * 60);
+    });
+
+    testWidgets('a tap skips the splash, and Skip goes straight to Home', (
+      tester,
+    ) async {
+      useScreen(tester, const Size(360, 640));
+      await tester.pumpWidget(
+        app(entries: MemoryEntryRepository(), start: Routes.welcome),
+      );
+      await run(tester, 300);
+      await tester.tap(find.byType(SplashScreen));
+      // Only the exit is left to play.
+      await run(tester, 800);
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Every feeling')), findsOneWidget);
+
+      await tester.tap(find.text('Skip'));
+      await run(tester, 2000);
+      expect(find.text('FOR YOU'), findsOneWidget);
+      expect(find.text('Choose your mood'), findsNothing);
+    });
+
+    testWidgets('with a check-in today the last page opens the journal', (
+      tester,
+    ) async {
+      useScreen(tester, const Size(360, 640));
+      await tester.pumpWidget(
+        app(
+          entries: MemoryEntryRepository([
+            MoodEntry(
+              id: 'today',
+              createdAt: now,
+              mood: MoodType.good,
+              energy: 3,
+            ),
+          ]),
+          start: Routes.welcome,
+        ),
+      );
+      await pastSplash(tester);
+      await next(tester);
+      await next(tester);
+      await next(tester);
+
+      await tester.tap(find.text('Open my journal'));
+      await run(tester, 2000);
+      expect(find.text('FOR YOU'), findsOneWidget);
+      expect(find.text('Choose your mood'), findsNothing);
+    });
+
+    testWidgets('they finish even if the permission prompt never answers', (
+      tester,
+    ) async {
+      useScreen(tester, const Size(360, 640));
+      final settings = MemorySettingsRepository();
+      final notifications = SilentNotifications();
+      await tester.pumpWidget(
+        app(
+          entries: MemoryEntryRepository(),
+          settingsRepository: settings,
+          notifications: notifications,
+          start: Routes.welcome,
+        ),
+      );
+      await pastSplash(tester);
+      await next(tester);
+      await next(tester);
+      await next(tester);
+
+      // This is where the prompt is requested.
+      await tester.tap(find.bySemanticsLabel('Remind me every day'));
+      await run(tester, 1200);
+
+      // The app moves on instead of waiting for an answer.
+      await tester.tap(find.text("Start today's check-in"));
+      await run(tester, 2500);
+      expect(find.text('Choose your mood'), findsOneWidget);
+      // No answer means no reminder, rather than a reminder nobody agreed
+      // to.
+      expect(settings.load().reminderEnabled, isFalse);
+      expect(notifications.scheduled, 0);
+    });
+
+    testWidgets('with reduce motion on they still lead into the app', (
+      tester,
+    ) async {
+      useScreen(tester, const Size(360, 640));
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(
+        app(entries: MemoryEntryRepository(), start: Routes.welcome),
+      );
+      await tester.pump();
+      // The finished logo is simply shown, then fades.
+      expect(find.byType(SplashScreen), findsOneWidget);
+      await run(tester, 1800);
+      expect(find.byType(SplashScreen), findsNothing);
+
+      await next(tester);
+      await next(tester);
+      await next(tester);
+      await tester.tap(find.text("Start today's check-in"));
+      await run(tester, 1500);
+      expect(find.text('Choose your mood'), findsOneWidget);
+    });
   });
 }
